@@ -17,9 +17,11 @@ metadata:
   annotations: {{- include "common.tplvalues.render" ( dict "value" .Values.commonAnnotations "context" $ ) | nindent 4 }}
   {{- end }}
 spec:
+  revisionHistoryLimit: {{ .Values.envoy.revisionHistoryLimit }}
   {{- if .Values.envoy.updateStrategy }}
   updateStrategy: {{- toYaml .Values.envoy.updateStrategy | nindent 4 }}
   {{- end }}
+  minReadySeconds: {{ .Values.envoy.minReadySeconds }}
   {{- $podLabels := include "common.tplvalues.merge" ( dict "values" ( list .Values.envoy.podLabels .Values.commonLabels $versionLabel ) "context" . ) }}
   selector:
     matchLabels: {{- include "common.labels.matchLabels" ( dict "customLabels" $podLabels "context" $ ) | nindent 6 }}
@@ -40,6 +42,9 @@ spec:
       {{- end }}
       {{- if .Values.envoy.priorityClassName }}
       priorityClassName: {{ .Values.envoy.priorityClassName | quote }}
+      {{- end }}
+      {{- if .Values.envoy.schedulerName }}
+      schedulerName: {{ .Values.envoy.schedulerName | quote }}
       {{- end }}
       {{- if .Values.envoy.affinity }}
       affinity: {{- include "common.tplvalues.render" (dict "value" .Values.envoy.affinity "context" $) | nindent 8 }}
@@ -250,7 +255,9 @@ spec:
             successThreshold: {{ .Values.envoy.readinessProbe.successThreshold }}
             failureThreshold: {{ .Values.envoy.readinessProbe.failureThreshold }}
           {{- end }}
-          {{- if .Values.envoy.livenessProbe.enabled }}
+          {{- if .Values.envoy.customLivenessProbe }}
+          livenessProbe: {{- include "common.tplvalues.render" (dict "value" .Values.envoy.customLivenessProbe "context" $) | nindent 12 }}
+          {{- else if .Values.envoy.livenessProbe.enabled }}
           livenessProbe:
             tcpSocket:
               port: {{ .Values.envoy.containerPorts.metrics }}
@@ -259,6 +266,19 @@ spec:
             timeoutSeconds: {{ .Values.envoy.livenessProbe.timeoutSeconds }}
             successThreshold: {{ .Values.envoy.livenessProbe.successThreshold }}
             failureThreshold: {{ .Values.envoy.livenessProbe.failureThreshold }}
+          {{- end }}
+          {{- if .Values.envoy.customStartupProbe }}
+          startupProbe: {{- include "common.tplvalues.render" (dict "value" .Values.envoy.customStartupProbe "context" $) | nindent 12 }}
+          {{- else if .Values.envoy.startupProbe.enabled }}
+          startupProbe:
+            httpGet:
+              path: /ready
+              port: {{ .Values.envoy.containerPorts.metrics }}
+            initialDelaySeconds: {{ .Values.envoy.startupProbe.initialDelaySeconds }}
+            periodSeconds: {{ .Values.envoy.startupProbe.periodSeconds }}
+            timeoutSeconds: {{ .Values.envoy.startupProbe.timeoutSeconds }}
+            successThreshold: {{ .Values.envoy.startupProbe.successThreshold }}
+            failureThreshold: {{ .Values.envoy.startupProbe.failureThreshold }}
           {{- end }}
           {{- if .Values.envoy.resources }}
           resources: {{- toYaml .Values.envoy.resources | nindent 12 }}
